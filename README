@@ -17,7 +17,8 @@
 
 This directory contains a build tree for gr-dmx.
 
-This package requires that gnuradio-core is already installed.
+This package requires GNU Radio 3.10 and Python 3. It has been developed
+with GNU Radio 3.10.9 on Ubuntu 24.04. It does not work with GNU Radio 3.7.
 
 To build the examples from the tarball run these commands:
 
@@ -36,14 +37,26 @@ Additional notes
 
 Presently this DMX driver can only be used under Linux.
 
-It depends on the USB DMX Module https://github.com/lowlander/dmx_usb_module
+It drives an FTDI based USB-DMX adapter (USB ID 0403:6001) directly
+through libftdi (Debian/Ubuntu package libftdi1 or libftdi1-2).
+No kernel module and no /dev/dmx device is needed, but the user needs
+write access to the USB device. To grant it to the group plugdev, create
+the file /etc/udev/rules.d/10-dmx.rules with this line:
 
-The output-stream is hardcoded to be /dev/dmx1.
-Eventually you need to change this to become /dev/dmx0
-It can be changed within gr-dmx/python/dmx.py
+SUBSYSTEM=="usb", ATTR{idVendor}=="0403", ATTR{idProduct}=="6001", GROUP="plugdev", MODE="0660"
 
-The current version controls up to 3 LED groups on DMX adresses
+Then run "sudo udevadm control --reload" and plug the adapter in again.
+
+To test the adapter without GNU Radio, run
+
+  $ python3 python/dmx_ftdi.py
+
+which fades the colours of RGB fixtures on DMX addresses 1, 5, 9 and 13.
+
+The block controls 1 to 4 RGB LED groups. Their DMX start addresses are
+a block parameter. The default is 1, 7, 13, which means
 (RGB RGB RGB): 1,2,3  7,8,9  13,14,15.
+The example-apps use four groups with the start addresses 1, 5, 9, 13.
 
 The update-rate is fixed at 50Hz. 
 The python module runs at a slightly higher rate to ensure

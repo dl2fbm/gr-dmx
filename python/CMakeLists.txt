@@ -31,7 +31,8 @@ endif()
 GR_PYTHON_INSTALL(
     FILES
     __init__.py
-    dmx.py DESTINATION ${GR_PYTHON_DIR}/dmx
+    dmx.py
+    dmx_ftdi.py DESTINATION ${GR_PYTHON_DIR}/dmx
 )
 
 ########################################################################

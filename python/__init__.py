@@ -26,10 +26,10 @@ description here (python/__init__.py).
 # import swig generated symbols into the dmx namespace
 try:
 	# this might fail if the module is python-only
-	from dmx_swig import *
+	from .dmx_swig import *
 except ImportError:
 	pass
 
 # import any pure python here
-from dmx import dmx
+from .dmx import dmx
 #

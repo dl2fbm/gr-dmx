@@ -1,0 +1,78 @@
+id: dmx_dmx
+label: DMX RGB Sink
+category: '[dmx]'
+flags: [ python ]
+
+parameters:
+-   id: addresses
+    label: RGB Start Addresses
+    dtype: int_vector
+    default: '[1, 7, 13]'
+
+inputs:
+-   label: red1
+    domain: stream
+    dtype: float
+-   label: green1
+    domain: stream
+    dtype: float
+-   label: blue1
+    domain: stream
+    dtype: float
+-   label: red2
+    domain: stream
+    dtype: float
+    hide: ${ len(addresses) < 2 }
+-   label: green2
+    domain: stream
+    dtype: float
+    hide: ${ len(addresses) < 2 }
+-   label: blue2
+    domain: stream
+    dtype: float
+    hide: ${ len(addresses) < 2 }
+-   label: red3
+    domain: stream
+    dtype: float
+    hide: ${ len(addresses) < 3 }
+-   label: green3
+    domain: stream
+    dtype: float
+    hide: ${ len(addresses) < 3 }
+-   label: blue3
+    domain: stream
+    dtype: float
+    hide: ${ len(addresses) < 3 }
+-   label: red4
+    domain: stream
+    dtype: float
+    hide: ${ len(addresses) < 4 }
+-   label: green4
+    domain: stream
+    dtype: float
+    hide: ${ len(addresses) < 4 }
+-   label: blue4
+    domain: stream
+    dtype: float
+    hide: ${ len(addresses) < 4 }
+
+asserts:
+- ${ 1 <= len(addresses) <= 4 }
+- ${ all(1 <= address <= 510 for address in addresses) }
+
+templates:
+    imports: import dmx
+    make: dmx.dmx(${addresses})
+
+documentation: |-
+    Drives RGB fixtures through an FTDI USB-DMX adapter (USB ID 0403:6001).
+
+    RGB Start Addresses: DMX address of the red channel of each fixture, one \
+    to four entries. Green and blue use the two following channels. Three \
+    inputs appear for each entry.
+
+    Inputs range from 0.0 (off) to 1.0 (full); values outside are clipped.
+
+    The block consumes about 50 samples per second.
+
+file_format: 1

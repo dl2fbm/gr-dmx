@@ -1,7 +1,7 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # 
-# Copyright 2016 Dr. Klaus Schaefer.
+# Copyright 2016,2026 Dr. Klaus Schaefer.
 #
 # This is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -18,55 +18,69 @@
 # the Free Software Foundation, Inc., 51 Franklin Street,
 # Boston, MA 02110-1301, USA.
 
-import numpy,time
+import time
+
+import numpy
 from gnuradio import gr
 
-def clip( value, minimum, maximum):
-    value  =min( value ,maximum)
-    value  =max( value ,minimum)
-    return value
+from .dmx_ftdi import DmxSender
+
+# Slightly shorter than the 20 ms of the nominal 50 Hz sample rate
+SAMPLE_TIME = 0.0195
+
 
 class dmx(gr.sync_block):
     """
-    dmx driver sink block 9 channels
-    RGB LEDs are configured to be on DMX channels 1/2/3 and 7/8/9 and 13/14/15
+    DMX driver sink block for RGB fixtures on an FTDI USB-DMX adapter
+
+    There are three float inputs (red, green, blue; 0.0 to 1.0) per fixture.
+    addresses: DMX start address (address of the red channel) of each fixture
+
+    Default: RGB LEDs on DMX channels 1/2/3 and 7/8/9 and 13/14/15
     Par56LED switch settings group one:10000000 group two:11100000 group three:10110000
     """
-    def __init__(self):
+    def __init__(self, addresses=(1, 7, 13)):
+        addresses = [int(address) for address in addresses]
+        if not addresses:
+            raise ValueError('at least one DMX address is required')
+        if min(addresses) < 1 or max(addresses) > 510:
+            raise ValueError('DMX addresses of RGB fixtures must be 1 to 510')
+
         gr.sync_block.__init__(self,
             name="dmx",
-            in_sig=[numpy.float32,numpy.float32,numpy.float32,numpy.float32,numpy.float32,numpy.float32,numpy.float32,numpy.float32,numpy.float32],
+            in_sig=[numpy.float32] * (3 * len(addresses)),
             out_sig=None)
-        self.pipe = open('/dev/dmx1','w',0)
 
-#       worker=TimedTask()
- 
-    def put2dmx( self,  r1=0, g1=0, b1=0, r2=0,  g2=0,  b2=0, r3=0,  g3=0,  b3=0):
-        s='\0%c%c%c\0\0\0%c%c%c\0\0\0%c%c%c\0\0\0' % (r1, g1, b1, r2, g2, b2, r3, g3, b3)
-        self.pipe.write(s)
+        self._slots = [address - 1 + colour
+                       for address in addresses for colour in range(3)]
+        self._channels = numpy.zeros(max(self._slots) + 1, numpy.uint8)
+        self._next_sample = 0.0
+        # open the adapter here, so that a problem is reported immediately
+        self._sender = DmxSender(len(self._channels))
+
+    def start(self):
+        if self._sender is None:  # flowgraph restarted
+            self._sender = DmxSender(len(self._channels))
+        return True
+
+    def stop(self):
+        if self._sender is not None:
+            self._sender.close()
+            self._sender = None
+        return True
 
     def work(self, input_items, output_items):
-        size=len(input_items[:][0])
-        use = min( size, 32)
-#       print('size={} using={}'.format( size, use))
-        for k in range( 0, use):
+        if self._sender.error is not None:
+            gr.log.error('dmx: %s' % self._sender.error)
+            return -1  # stop the flowgraph
 
-            r1  =clip( int((input_items[0][k])*255),0,255)
-            g1  =clip( int((input_items[1][k])*255),0,255)
-            b1  =clip( int((input_items[2][k])*255),0,255)
+        values = numpy.array([item[0] for item in input_items])
+        values = numpy.nan_to_num(numpy.clip(values, 0.0, 1.0))
+        self._channels[self._slots] = (values * 255).astype(numpy.uint8)
+        self._sender.set_channels(self._channels)
 
-            r2  =clip( int((input_items[3][k])*255),0,255)
-            g2  =clip( int((input_items[4][k])*255),0,255)
-            b2  =clip( int((input_items[5][k])*255),0,255)
-
-            r3  =clip( int((input_items[6][k])*255),0,255)
-            g3  =clip( int((input_items[7][k])*255),0,255)
-            b3  =clip( int((input_items[8][k])*255),0,255)
-
-#           print('rgb={} {} {} {} {} {} {} {} {}'.format( r1, g1, b1, r2, g2, b2, r3, g3, b3))
-
-            self.put2dmx( r1, g1, b1, r2, g2, b2, r3, g3, b3)
-            time.sleep(0.0195)
-
-        return( use)
-    
+        # wait for the end of this sample period; do not catch up after a stall
+        now = time.monotonic()
+        self._next_sample = max(self._next_sample + SAMPLE_TIME, now)
+        time.sleep(self._next_sample - now)
+        return 1

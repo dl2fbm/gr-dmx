@@ -18,5 +18,5 @@
 # Boston, MA 02110-1301, USA.
 
 install(FILES
-    dmx_dmx.xml DESTINATION share/gnuradio/grc/blocks
+    dmx_dmx.block.yml DESTINATION share/gnuradio/grc/blocks
 )
